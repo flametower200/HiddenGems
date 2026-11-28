@@ -5,6 +5,64 @@
 
 create extension if not exists pgcrypto;
 
+create table if not exists public.registration_consents (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  terms_accepted boolean not null default false,
+  privacy_acknowledged boolean not null default false,
+  guardian_consent boolean not null default false,
+  consented_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.registration_consents enable row level security;
+revoke all privileges on table public.registration_consents from public, anon, authenticated;
+
+create or replace function public.capture_registration_consent()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_meta jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+  v_tipo text := v_meta->>'tipo_account';
+  v_consents jsonb := coalesce(v_meta->'consensi', '{}'::jsonb);
+  v_terms boolean := coalesce((v_consents->>'termini')::boolean, false);
+  v_privacy boolean := coalesce((v_consents->>'privacy')::boolean, false);
+  v_guardian boolean := coalesce((v_meta->'dettagli'->>'consenso_tutore')::boolean, false);
+  v_consent_at timestamptz;
+begin
+  if v_tipo is not null then
+    if not v_terms or not v_privacy then
+      raise exception 'Accettazione dei termini e riconoscimento privacy obbligatori';
+    end if;
+
+    begin
+      v_consent_at := (v_consents->>'registrato_il')::timestamptz;
+    exception when others then
+      v_consent_at := pg_catalog.now();
+    end;
+
+    insert into public.registration_consents (
+      user_id, terms_accepted, privacy_acknowledged, guardian_consent, consented_at
+    ) values (
+      new.id, v_terms, v_privacy, v_guardian, coalesce(v_consent_at, pg_catalog.now())
+    )
+    on conflict (user_id) do update set
+      terms_accepted = excluded.terms_accepted,
+      privacy_acknowledged = excluded.privacy_acknowledged,
+      guardian_consent = excluded.guardian_consent,
+      consented_at = excluded.consented_at;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_capture_registration_consent on auth.users;
+create trigger trg_capture_registration_consent
+  after insert on auth.users
+  for each row execute function public.capture_registration_consent();
+
 alter table public.player_details
   add column if not exists consenso_tutore boolean not null default false,
   add column if not exists consenso_tutore_verificato boolean not null default false;
@@ -92,11 +150,11 @@ begin
     v_profile_id,
     v_type,
     case when btrim(coalesce(p_fiscal_code,'')) = '' then null
-         else encode(digest(btrim(lower(p_fiscal_code)), 'sha256'), 'hex') end,
+         else crypt(btrim(lower(p_fiscal_code)), gen_salt('bf', 10)) end,
     case when btrim(coalesce(p_license_number,'')) = '' then null
-         else encode(digest(btrim(lower(p_license_number)), 'sha256'), 'hex') end,
+         else crypt(btrim(lower(p_license_number)), gen_salt('bf', 10)) end,
     case when btrim(coalesce(p_pec_address,'')) = '' then null
-         else encode(digest(btrim(lower(p_pec_address)), 'sha256'), 'hex') end,
+         else crypt(btrim(lower(p_pec_address)), gen_salt('bf', 10)) end,
     nullif(btrim(coalesce(p_region,'')), ''),
     nullif(btrim(coalesce(p_country,'')), ''),
     nullif(btrim(coalesce(p_team_category,'')), ''),

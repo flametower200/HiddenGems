@@ -105,6 +105,7 @@ export default function SiteFooter() {
             {LEGAL_LINKS.map((link) => (
               <Link key={link.href} href={link.href}>{link.label}</Link>
             ))}
+            <a href="mailto:hiddengemsitaly2026@gmail.com">Contatto privacy</a>
             <button type="button" onClick={openPreferences}>Preferenze cookie</button>
           </nav>
         </div>

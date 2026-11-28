@@ -11,7 +11,13 @@
 
 drop trigger if exists trg_sync_club_email_verification on auth.users;
 drop trigger if exists trg_handle_new_user on auth.users;
+drop trigger if exists trg_capture_registration_consent on auth.users;
+drop trigger if exists trg_capture_guardian_consent on public.player_details;
+drop trigger if exists trg_prevent_minor_chat_acceptance on public.chats;
+drop trigger if exists trg_prevent_minor_message on public.messages;
 
+drop table if exists public.registration_consents cascade;
+drop table if exists public.verification_submissions cascade;
 drop table if exists public.messages cascade;
 drop table if exists public.chats cascade;
 drop table if exists public.favorites cascade;
@@ -27,6 +33,12 @@ drop function if exists public.sync_club_email_verification() cascade;
 drop function if exists public.prevent_self_verification_changes() cascade;
 drop function if exists public.check_squadra_is_societa() cascade;
 drop function if exists public.touch_chat_updated_at() cascade;
+drop function if exists public.capture_registration_consent() cascade;
+drop function if exists public.capture_guardian_consent() cascade;
+drop function if exists public.submit_verification(text,text,text,text,text,text) cascade;
+drop function if exists public.avvia_chat_sicuro(uuid) cascade;
+drop function if exists public.prevent_minor_chat_acceptance() cascade;
+drop function if exists public.prevent_minor_message() cascade;
 -- versione precedente sostituita dal trigger — la cancella se esiste ancora
 drop function if exists public.complete_registration(text,text,text,text,text,jsonb) cascade;
 

@@ -13,6 +13,9 @@
 - Minor player detail rows are restricted from general authenticated users.
 - Direct chat creation is replaced by a server-side safeguarding RPC.
 - Supabase migration `09_mvp_safeguarding.sql` implements verification and minor chat safeguards.
+- Registration forms require unchecked Terms and Privacy acknowledgements.
+- Privacy and Terms pages contain operational MVP drafts and a dedicated privacy contact.
+- Registration consent metadata is recorded in `registration_consents` by migration `09`.
 
 ## Required before production launch
 

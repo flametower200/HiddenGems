@@ -48,11 +48,12 @@ Deno.serve(async (req) => {
     const cloudName = Deno.env.get('CLOUDINARY_CLOUD_NAME');
     const apiKey = Deno.env.get('CLOUDINARY_API_KEY');
     const apiSecret = Deno.env.get('CLOUDINARY_API_SECRET');
+    const cleanupErrors: string[] = [];
     if (cloudName && apiKey && apiSecret) {
       for (const post of posts ?? []) {
         if (!post.storage_key?.startsWith(`hiddengems-feed/giocatore-${user.id}/`)) continue;
         try {
-          await fetch(
+          const response = await fetch(
             `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/resources/video/upload`,
             {
               method: 'DELETE',
@@ -63,19 +64,32 @@ Deno.serve(async (req) => {
               body: JSON.stringify({ public_ids: [post.storage_key], invalidate: true }),
             }
           );
+          if (!response.ok) cleanupErrors.push(`Cloudinary video ${post.storage_key}: HTTP ${response.status}`);
         } catch (error) {
-          console.error('Cloudinary cleanup failed:', error);
+          cleanupErrors.push(`Cloudinary video ${post.storage_key}: ${error instanceof Error ? error.message : 'errore sconosciuto'}`);
         }
       }
     }
 
-    const { data: avatarFiles } = await supabaseAdmin.storage
+    const { data: avatarFiles, error: avatarListError } = await supabaseAdmin.storage
       .from('avatars')
       .list(user.id);
+    if (avatarListError) cleanupErrors.push(`Avatar listing: ${avatarListError.message}`);
     if (avatarFiles?.length) {
-      await supabaseAdmin.storage
+      const { error: avatarRemoveError } = await supabaseAdmin.storage
         .from('avatars')
         .remove(avatarFiles.map((file) => `${user.id}/${file.name}`));
+      if (avatarRemoveError) cleanupErrors.push(`Avatar removal: ${avatarRemoveError.message}`);
+    }
+
+    if (cleanupErrors.length) {
+      return new Response(JSON.stringify({
+        error: 'Impossibile completare la cancellazione dei contenuti.',
+        details: cleanupErrors,
+      }), {
+        status: 502,
+        headers: { 'Content-Type': 'application/json' },
+      });
     }
 
     const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(user.id);

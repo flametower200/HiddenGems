@@ -39,6 +39,8 @@ export default function Home() {
   const [tipoAccount, setTipoAccount] = useState('giocatore');
   const [dataNascita, setDataNascita] = useState('');
   const [consensoTutore, setConsensoTutore] = useState(false);
+  const [accettaTermini, setAccettaTermini] = useState(false);
+  const [riconoscePrivacy, setRiconoscePrivacy] = useState(false);
   const [regione, setRegione] = useState('');
   const [provincia, setProvincia] = useState('');
 
@@ -120,6 +122,8 @@ export default function Home() {
         cognome: tipoAccount === 'societa' ? undefined : cognome,
         genere: tipoAccount === 'societa' ? genereSquadra : genere,
         dataNascita: tipoAccount === 'societa' ? undefined : dataNascita,
+        accettaTermini,
+        riconoscePrivacy,
         dettagli,
       });
 
@@ -466,6 +470,18 @@ export default function Home() {
               <input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={8} placeholder="Password (almeno 8 caratteri)" value={password} onChange={(e) => setPassword(e.target.value)} required />
               {mode === 'register' && (
                 <input type="password" autoComplete="new-password" minLength={8} placeholder="Conferma password" value={confermaPassword} onChange={(e) => setConfermaPassword(e.target.value)} required />
+              )}
+              {mode === 'register' && (
+                <div className="auth-consents">
+                  <label className="checkbox-field">
+                    <input type="checkbox" checked={accettaTermini} onChange={(e) => setAccettaTermini(e.target.checked)} required />
+                    <span>Accetto i <Link href="/legal/terms" target="_blank">Termini e condizioni d&apos;uso</Link>.</span>
+                  </label>
+                  <label className="checkbox-field">
+                    <input type="checkbox" checked={riconoscePrivacy} onChange={(e) => setRiconoscePrivacy(e.target.checked)} required />
+                    <span>Ho letto e riconosco l&apos;<Link href="/legal/privacy" target="_blank">Informativa sulla privacy</Link>.</span>
+                  </label>
+                </div>
               )}
 
               <button type="submit" disabled={loading} className="btn btn--primary btn--block">
