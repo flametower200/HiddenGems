@@ -29,6 +29,8 @@ declare
   v_cognome     text  := meta->>'cognome';
   v_genere      text  := meta->>'genere';
   v_dettagli    jsonb := coalesce(meta->'dettagli', '{}'::jsonb);
+  v_data_nascita date;
+  v_eta          integer;
 begin
   -- Se l'utente è stato creato senza metadati HiddenGems (es. da Auth
   -- Admin API o script esterni), non fare nulla: evita errori spuri.
@@ -44,6 +46,19 @@ begin
   end if;
   if v_tipo <> 'societa' and (v_cognome is null or length(btrim(v_cognome)) = 0 or length(v_cognome) > 100) then
     raise exception 'cognome profilo non valido';
+  end if;
+  if v_tipo <> 'societa' then
+    v_data_nascita := (v_dettagli->>'data_nascita')::date;
+    if v_data_nascita is null or v_data_nascita > current_date then
+      raise exception 'data di nascita non valida';
+    end if;
+    v_eta := extract(year from age(current_date, v_data_nascita))::integer;
+    if v_tipo = 'giocatore' and v_eta < 14 then
+      raise exception 'Età minima richiesta per giocatore: 14 anni.';
+    end if;
+    if v_tipo in ('allenatore', 'scout') and v_eta < 18 then
+      raise exception 'Età minima richiesta: 18 anni.';
+    end if;
   end if;
 
   insert into public.profiles (id, email, tipo_account, nome, cognome, genere)

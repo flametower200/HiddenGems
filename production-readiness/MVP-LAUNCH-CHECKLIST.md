@@ -9,10 +9,10 @@
 - Account settings support password changes and account deletion when the deletion Edge Function is deployed.
 - Privacy, terms, cookie, refunds, and legal notice pages clearly mark documents as incomplete rather than presenting placeholders as final policies.
 - Cookie consent preferences are stored locally and block no undeclared non-essential tools.
-- Verification submissions are implemented as hashed, review-pending records.
+- Professional verification remains an admin-managed decision; email ownership is not treated as professional verification.
 - Minor player detail rows are restricted from general authenticated users.
 - Direct chat creation is replaced by a server-side safeguarding RPC.
-- Supabase migration `09_mvp_safeguarding.sql` implements verification and minor chat safeguards.
+- Supabase migrations `09_mvp_safeguarding.sql` and `10_consent_and_verification_cleanup.sql` implement consent/audit and minor chat safeguards.
 - Registration forms require unchecked Terms and Privacy acknowledgements.
 - Privacy and Terms pages contain operational MVP drafts and a dedicated privacy contact.
 - Registration consent metadata is recorded in `registration_consents` by migration `09`.
@@ -21,12 +21,12 @@
 
 1. Business/legal values now populated in the notice: Italy, HiddenGemsCalcio, and hiddengemsitaly2026@gmail.com. Registered address and tax/VAT ID still require completion.
 2. Approve the privacy notice, data categories, purposes, legal bases, retention periods, processor list, and user rights process.
-3. Implemented the registration consent checkbox and server-side minor chat restrictions. Guardian identity verification and audit retention still require an approved process.
+3. Implemented DOB-only registration for players 14+ and server-side minor chat restrictions. Contract capacity and minor-facing terms require legal review.
 4. Define public profile fields and restrict exact location and contact information for minors.
 5. Define and document the review process for coach, scout, and club credentials; email confirmation alone is not verification.
-6. Confirm whether subscriptions or sponsorships are active, including cancellation and refund workflows.
-7. Configure one-click unsubscribe for every system or marketing email if email communications are enabled.
-8. Apply `sql/07_security_hardening.sql`, `sql/08_verification_hardening.sql`, then `sql/09_mvp_safeguarding.sql` in the Supabase SQL Editor.
+6. The MVP scope excludes payments, subscriptions, sponsorships, and advertising; keep them disabled unless new terms and legal review are completed.
+7. There is no marketing-email system in the MVP. Add one-click unsubscribe before introducing marketing emails.
+8. Apply `sql/07_security_hardening.sql`, `sql/08_verification_hardening.sql`, `sql/09_mvp_safeguarding.sql`, then `sql/10_consent_and_verification_cleanup.sql` in the Supabase SQL Editor.
 9. Confirm the deletion Edge Function is deployed and test account deletion.
 10. Have all legal texts reviewed and approved by a qualified professional before publication.
 
@@ -39,5 +39,6 @@ For a clean database, execute migrations in this order:
 3. `sql/07_security_hardening.sql`
 4. `sql/08_verification_hardening.sql`
 5. `sql/09_mvp_safeguarding.sql`
+6. `sql/10_consent_and_verification_cleanup.sql`
 
 The migrations must be verified in the target Supabase project because this repository does not contain project credentials or migration history.

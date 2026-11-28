@@ -40,45 +40,81 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
     );
 
-    const { data: posts } = await supabaseAdmin
+    const { data: posts, error: postsError } = await supabaseAdmin
       .from('feed_posts')
       .select('storage_key')
       .eq('autore_id', user.id);
+    if (postsError) throw postsError;
 
     const cloudName = Deno.env.get('CLOUDINARY_CLOUD_NAME');
     const apiKey = Deno.env.get('CLOUDINARY_API_KEY');
     const apiSecret = Deno.env.get('CLOUDINARY_API_SECRET');
     const cleanupErrors: string[] = [];
-    if (cloudName && apiKey && apiSecret) {
-      for (const post of posts ?? []) {
-        if (!post.storage_key?.startsWith(`hiddengems-feed/giocatore-${user.id}/`)) continue;
-        try {
-          const response = await fetch(
-            `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/resources/video/upload`,
-            {
-              method: 'DELETE',
-              headers: {
-                Authorization: `Basic ${btoa(`${apiKey}:${apiSecret}`)}`,
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({ public_ids: [post.storage_key], invalidate: true }),
+    const videoPublicIds = (posts ?? [])
+      .map((post) => post.storage_key)
+      .filter((publicId): publicId is string => (
+        typeof publicId === 'string'
+        && publicId.startsWith(`hiddengems-feed/giocatore-${user.id}/`)
+      ));
+
+    if (videoPublicIds.length > 0) {
+      if (!cloudName || !apiKey || !apiSecret) {
+        cleanupErrors.push('Configurazione Cloudinary incompleta; i video non sono stati eliminati.');
+      } else {
+        for (const publicId of videoPublicIds) {
+          try {
+            const timestamp = Math.floor(Date.now() / 1000).toString();
+            const paramsToSign = `invalidate=true&public_id=${publicId}&timestamp=${timestamp}`;
+            const signatureBytes = await crypto.subtle.digest(
+              'SHA-1',
+              new TextEncoder().encode(`${paramsToSign}${apiSecret}`)
+            );
+            const signature = Array.from(new Uint8Array(signatureBytes))
+              .map((byte) => byte.toString(16).padStart(2, '0'))
+              .join('');
+            const body = new URLSearchParams({
+              api_key: apiKey,
+              invalidate: 'true',
+              public_id: publicId,
+              signature,
+              timestamp,
+            });
+            const response = await fetch(
+              `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/video/destroy`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body,
+              }
+            );
+            const result = await response.json();
+            if (!response.ok || !['ok', 'not found'].includes(result.result)) {
+              cleanupErrors.push(`Cloudinary video ${publicId}: ${result.error?.message || `HTTP ${response.status}`}`);
             }
-          );
-          if (!response.ok) cleanupErrors.push(`Cloudinary video ${post.storage_key}: HTTP ${response.status}`);
-        } catch (error) {
-          cleanupErrors.push(`Cloudinary video ${post.storage_key}: ${error instanceof Error ? error.message : 'errore sconosciuto'}`);
+          } catch (error) {
+            cleanupErrors.push(`Cloudinary video ${publicId}: ${error instanceof Error ? error.message : 'errore sconosciuto'}`);
+          }
         }
       }
     }
 
-    const { data: avatarFiles, error: avatarListError } = await supabaseAdmin.storage
-      .from('avatars')
-      .list(user.id);
-    if (avatarListError) cleanupErrors.push(`Avatar listing: ${avatarListError.message}`);
-    if (avatarFiles?.length) {
+    const avatarPaths: string[] = [];
+    for (let offset = 0; ; offset += 1000) {
+      const { data: avatarFiles, error: avatarListError } = await supabaseAdmin.storage
+        .from('avatars')
+        .list(user.id, { limit: 1000, offset });
+      if (avatarListError) {
+        cleanupErrors.push(`Avatar listing: ${avatarListError.message}`);
+        break;
+      }
+      avatarPaths.push(...(avatarFiles ?? []).map((file) => `${user.id}/${file.name}`));
+      if (!avatarFiles || avatarFiles.length < 1000) break;
+    }
+
+    if (avatarPaths.length) {
       const { error: avatarRemoveError } = await supabaseAdmin.storage
         .from('avatars')
-        .remove(avatarFiles.map((file) => `${user.id}/${file.name}`));
+        .remove(avatarPaths);
       if (avatarRemoveError) cleanupErrors.push(`Avatar removal: ${avatarRemoveError.message}`);
     }
 

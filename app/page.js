@@ -38,7 +38,6 @@ export default function Home() {
   const [genere, setGenere] = useState('');
   const [tipoAccount, setTipoAccount] = useState('giocatore');
   const [dataNascita, setDataNascita] = useState('');
-  const [consensoTutore, setConsensoTutore] = useState(false);
   const [accettaTermini, setAccettaTermini] = useState(false);
   const [riconoscePrivacy, setRiconoscePrivacy] = useState(false);
   const [regione, setRegione] = useState('');
@@ -89,7 +88,6 @@ export default function Home() {
         stato_contratto: statoContratto || null,
         lingue_parlate: lingueParlate.length ? lingueParlate : null,
         ruolo_secondario: ruoloSecondario || null,
-        consenso_tutore: consensoTutore,
         nazione: 'IT', regione, provincia,
       };
     } else if (tipoAccount === 'allenatore') {
@@ -376,18 +374,6 @@ export default function Home() {
                       />
                     </div>
                   )}
-                  {tipoAccount === 'giocatore' && dataNascita && (() => {
-                    const nascita = new Date(`${dataNascita}T00:00:00`);
-                    const oggi = new Date();
-                    const eta = Number.isNaN(nascita.getTime()) ? null : oggi.getFullYear() - nascita.getFullYear()
-                      - ((oggi.getMonth() < nascita.getMonth() || (oggi.getMonth() === nascita.getMonth() && oggi.getDate() < nascita.getDate())) ? 1 : 0);
-                    return eta !== null && eta >= 14 && eta <= 17 ? (
-                      <label className="checkbox-field">
-                        <input type="checkbox" checked={consensoTutore} onChange={(e) => setConsensoTutore(e.target.checked)} required />
-                        Confermo di aver ottenuto il consenso verificabile del tutore legale.
-                      </label>
-                    ) : null;
-                  })()}
                   <ItalianLocationFields
                     region={regione}
                     province={provincia}

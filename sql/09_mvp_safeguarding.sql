@@ -9,8 +9,9 @@ create table if not exists public.registration_consents (
   user_id uuid primary key references auth.users(id) on delete cascade,
   terms_accepted boolean not null default false,
   privacy_acknowledged boolean not null default false,
-  guardian_consent boolean not null default false,
-  consented_at timestamptz not null,
+  terms_version text not null,
+  privacy_version text not null,
+  consented_at timestamptz not null default now(),
   created_at timestamptz not null default now()
 );
 
@@ -29,30 +30,26 @@ declare
   v_consents jsonb := coalesce(v_meta->'consensi', '{}'::jsonb);
   v_terms boolean := coalesce((v_consents->>'termini')::boolean, false);
   v_privacy boolean := coalesce((v_consents->>'privacy')::boolean, false);
-  v_guardian boolean := coalesce((v_meta->'dettagli'->>'consenso_tutore')::boolean, false);
-  v_consent_at timestamptz;
+  v_terms_version text := nullif(btrim(v_consents->>'termini_versione'), '');
+  v_privacy_version text := nullif(btrim(v_consents->>'privacy_versione'), '');
 begin
   if v_tipo is not null then
-    if not v_terms or not v_privacy then
+    if not v_terms or not v_privacy or v_terms_version is null or v_privacy_version is null then
       raise exception 'Accettazione dei termini e riconoscimento privacy obbligatori';
     end if;
 
-    begin
-      v_consent_at := (v_consents->>'registrato_il')::timestamptz;
-    exception when others then
-      v_consent_at := pg_catalog.now();
-    end;
-
     insert into public.registration_consents (
-      user_id, terms_accepted, privacy_acknowledged, guardian_consent, consented_at
+      user_id, terms_accepted, privacy_acknowledged,
+      terms_version, privacy_version, consented_at
     ) values (
-      new.id, v_terms, v_privacy, v_guardian, coalesce(v_consent_at, pg_catalog.now())
+      new.id, v_terms, v_privacy, v_terms_version, v_privacy_version, pg_catalog.now()
     )
     on conflict (user_id) do update set
       terms_accepted = excluded.terms_accepted,
       privacy_acknowledged = excluded.privacy_acknowledged,
-      guardian_consent = excluded.guardian_consent,
-      consented_at = excluded.consented_at;
+      terms_version = excluded.terms_version,
+      privacy_version = excluded.privacy_version,
+      consented_at = pg_catalog.now();
   end if;
   return new;
 end;
@@ -62,123 +59,6 @@ drop trigger if exists trg_capture_registration_consent on auth.users;
 create trigger trg_capture_registration_consent
   after insert on auth.users
   for each row execute function public.capture_registration_consent();
-
-alter table public.player_details
-  add column if not exists consenso_tutore boolean not null default false,
-  add column if not exists consenso_tutore_verificato boolean not null default false;
-
-create or replace function public.capture_guardian_consent()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_consent boolean;
-begin
-  select coalesce(
-    (u.raw_user_meta_data->'dettagli'->>'consenso_tutore')::boolean,
-    false
-  )
-  into v_consent
-  from auth.users u
-  where u.id = new.profile_id;
-
-  new.consenso_tutore := v_consent;
-  new.consenso_tutore_verificato := false;
-  return new;
-end;
-$$;
-
-drop trigger if exists trg_capture_guardian_consent on public.player_details;
-create trigger trg_capture_guardian_consent
-  before insert on public.player_details
-  for each row execute function public.capture_guardian_consent();
-
-create table if not exists public.verification_submissions (
-  id uuid primary key default gen_random_uuid(),
-  profile_id uuid not null references public.profiles(id) on delete cascade,
-  account_type text not null check (account_type in ('giocatore','allenatore','scout','societa')),
-  fiscal_code_hash text,
-  license_number_hash text,
-  pec_address_hash text,
-  region text,
-  country text,
-  team_category text,
-  status text not null default 'pending' check (status in ('pending','approved','rejected')),
-  reviewer_notes text,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  unique(profile_id)
-);
-
-alter table public.verification_submissions enable row level security;
-revoke all privileges on table public.verification_submissions from public, anon, authenticated;
-
-create or replace function public.submit_verification(
-  p_region text default null,
-  p_country text default null,
-  p_fiscal_code text default null,
-  p_license_number text default null,
-  p_team_category text default null,
-  p_pec_address text default null
-)
-returns uuid
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_profile_id uuid := auth.uid();
-  v_type text;
-  v_submission_id uuid;
-begin
-  if v_profile_id is null then
-    raise exception 'Authentication required' using errcode = '42501';
-  end if;
-
-  select tipo_account into v_type from public.profiles where id = v_profile_id;
-  if v_type is null then
-    raise exception 'Profilo non trovato';
-  end if;
-
-  insert into public.verification_submissions (
-    profile_id, account_type, fiscal_code_hash, license_number_hash,
-    pec_address_hash, region, country, team_category, status
-  )
-  values (
-    v_profile_id,
-    v_type,
-    case when btrim(coalesce(p_fiscal_code,'')) = '' then null
-         else crypt(btrim(lower(p_fiscal_code)), gen_salt('bf', 10)) end,
-    case when btrim(coalesce(p_license_number,'')) = '' then null
-         else crypt(btrim(lower(p_license_number)), gen_salt('bf', 10)) end,
-    case when btrim(coalesce(p_pec_address,'')) = '' then null
-         else crypt(btrim(lower(p_pec_address)), gen_salt('bf', 10)) end,
-    nullif(btrim(coalesce(p_region,'')), ''),
-    nullif(btrim(coalesce(p_country,'')), ''),
-    nullif(btrim(coalesce(p_team_category,'')), ''),
-    'pending'
-  )
-  on conflict (profile_id) do update set
-    account_type = excluded.account_type,
-    fiscal_code_hash = excluded.fiscal_code_hash,
-    license_number_hash = excluded.license_number_hash,
-    pec_address_hash = excluded.pec_address_hash,
-    region = excluded.region,
-    country = excluded.country,
-    team_category = excluded.team_category,
-    status = 'pending',
-    reviewer_notes = null,
-    updated_at = now()
-  returning id into v_submission_id;
-
-  return v_submission_id;
-end;
-$$;
-
-revoke all privileges on function public.submit_verification(text,text,text,text,text,text) from public, anon;
-grant execute on function public.submit_verification(text,text,text,text,text,text) to authenticated;
 
 -- HiddenGems minors: 14-17 players have protected profile details.
 drop policy if exists "player_details: lettura pubblica autenticati" on public.player_details;
