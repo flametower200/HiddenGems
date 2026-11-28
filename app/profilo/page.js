@@ -88,7 +88,36 @@ export default function MioProfilo() {
   const [membroRosaId, setMembroRosaId] = useState('');
   const [membroRosaRuolo, setMembroRosaRuolo] = useState('giocatore');
   const [squadraAttuale, setSquadraAttuale] = useState(null);
+  const [verificaInvio, setVerificaInvio] = useState(false);
+  const [verificaFiscalCode, setVerificaFiscalCode] = useState('');
+  const [verificaLicense, setVerificaLicense] = useState('');
+  const [verificaPec, setVerificaPec] = useState('');
+  const [verificaCategory, setVerificaCategory] = useState('');
   const notify = useToast();
+
+  const submitVerification = async (event) => {
+    event.preventDefault();
+    setVerificaInvio(true);
+    try {
+      const { error } = await supabase.rpc('submit_verification', {
+        p_region: regioneProfilo || null,
+        p_country: 'IT',
+        p_fiscal_code: verificaFiscalCode || null,
+        p_license_number: verificaLicense || null,
+        p_team_category: verificaCategory || null,
+        p_pec_address: verificaPec || null,
+      });
+      if (error) throw error;
+      notify({ type: 'success', message: 'Richiesta di verifica inviata. Attendi la revisione amministrativa.' });
+      setVerificaFiscalCode('');
+      setVerificaLicense('');
+      setVerificaPec('');
+    } catch (error) {
+      notify({ type: 'error', message: `Impossibile inviare la verifica: ${error.message}` });
+    } finally {
+      setVerificaInvio(false);
+    }
+  };
 
   const caricaProfilo = useCallback(async (userId) => {
     setLoading(true);
@@ -383,6 +412,52 @@ export default function MioProfilo() {
             <div className="stat-chip"><span className="stat-chip__value">{contatori.seguiti ?? 0}</span><span className="stat-chip__label">seguiti</span></div>
             <div className="stat-chip"><span className="stat-chip__value">{contatori.preferiti ?? 0}</span><span className="stat-chip__label">nei preferiti</span></div>
           </div>
+        </section>
+
+        <section className="card card--panel" aria-labelledby="verification-title">
+          <h2 id="verification-title" style={{ marginTop: 0 }}>Verifica del profilo</h2>
+          <p style={{ color: 'var(--color-muted)' }}>
+            Invia i dati richiesti per la revisione amministrativa. I codici inseriti non vengono memorizzati in chiaro.
+          </p>
+          <form onSubmit={submitVerification} className="profile-editor" style={{ padding: 0, border: 0, boxShadow: 'none' }}>
+            {profilo.tipo_account === 'giocatore' && (
+              <div className="field">
+                <label className="field__label" htmlFor="verification-fiscal">Codice fiscale</label>
+                <input id="verification-fiscal" type="text" maxLength={32} value={verificaFiscalCode} onChange={(e) => setVerificaFiscalCode(e.target.value)} required />
+              </div>
+            )}
+            {(profilo.tipo_account === 'allenatore' || profilo.tipo_account === 'scout') && (
+              <>
+                <div className="field">
+                  <label className="field__label" htmlFor="verification-fiscal">Codice fiscale</label>
+                  <input id="verification-fiscal" type="text" maxLength={32} value={verificaFiscalCode} onChange={(e) => setVerificaFiscalCode(e.target.value)} required />
+                </div>
+                <div className="field">
+                  <label className="field__label" htmlFor="verification-license">Numero licenza o tessera</label>
+                  <input id="verification-license" type="text" maxLength={100} value={verificaLicense} onChange={(e) => setVerificaLicense(e.target.value)} required />
+                </div>
+              </>
+            )}
+            {profilo.tipo_account === 'societa' && (
+              <>
+                <div className="field">
+                  <label className="field__label" htmlFor="verification-pec">PEC istituzionale</label>
+                  <input id="verification-pec" type="email" maxLength={254} value={verificaPec} onChange={(e) => setVerificaPec(e.target.value)} required />
+                </div>
+                <div className="field">
+                  <label className="field__label" htmlFor="verification-fiscal">Codice fiscale istituzionale</label>
+                  <input id="verification-fiscal" type="text" maxLength={32} value={verificaFiscalCode} onChange={(e) => setVerificaFiscalCode(e.target.value)} required />
+                </div>
+                <div className="field">
+                  <label className="field__label" htmlFor="verification-category">Categoria squadra</label>
+                  <input id="verification-category" type="text" maxLength={100} value={verificaCategory} onChange={(e) => setVerificaCategory(e.target.value)} required />
+                </div>
+              </>
+            )}
+            <button type="submit" disabled={verificaInvio} className="btn btn--outline" aria-busy={verificaInvio}>
+              {verificaInvio ? 'Invio…' : 'Invia richiesta'}
+            </button>
+          </form>
         </section>
 
         {!modifica ? (

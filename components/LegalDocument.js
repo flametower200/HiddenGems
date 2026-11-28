@@ -28,6 +28,17 @@ const DOCUMENTS = {
       'Al momento non risultano strumenti di analytics o pubblicità nel codice applicativo.',
     ],
   },
+  notice: {
+    title: 'Note legali / Chi siamo',
+    intro: 'HiddenGems mette in contatto giocatori, allenatori, scout e società calcistiche.',
+    details: [
+      ['Paese operativo', 'Italia'],
+      ['Ragione sociale', 'HiddenGemsCalcio'],
+      ['Sede legale', 'Da integrare'],
+      ['Partita IVA / codice fiscale', 'Da integrare'],
+      ['Contatto legale e privacy', 'hiddengemsitaly2026@gmail.com'],
+    ],
+  },
   refunds: {
     title: 'Rimborsi e cancellazioni',
     intro: 'La policy su rimborsi e cancellazioni non è ancora stata completata e approvata.',
@@ -49,10 +60,11 @@ export default function LegalDocument({ documentKey }) {
           I dati societari qui sotto devono essere forniti e verificati dal titolare prima della pubblicazione.
         </p>
         <dl className="legal-document__details">
-          <div><dt>Ragione sociale</dt><dd>Da fornire</dd></div>
-          <div><dt>Sede legale</dt><dd>Da fornire</dd></div>
-          <div><dt>Partita IVA / codice fiscale</dt><dd>Da fornire</dd></div>
-          <div><dt>Contatto legale e privacy</dt><dd>Da configurare</dd></div>
+          <div><dt>Paese operativo</dt><dd>Italia</dd></div>
+          <div><dt>Ragione sociale</dt><dd>HiddenGemsCalcio</dd></div>
+          <div><dt>Sede legale</dt><dd>Da integrare</dd></div>
+          <div><dt>Partita IVA / codice fiscale</dt><dd>Da integrare</dd></div>
+          <div><dt>Contatto legale e privacy</dt><dd>hiddengemsitaly2026@gmail.com</dd></div>
         </dl>
         <p className="legal-document__notice" role="status">
           Questa pagina è incompleta: non rappresenta un’imprint legale definitivo.

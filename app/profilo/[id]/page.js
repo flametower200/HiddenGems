@@ -142,6 +142,12 @@ export default function ProfiloPubblico() {
     );
   }
 
+  const etaPubblica = etaDaData(dettaglio?.data_nascita);
+  const profiloMinorenne = profilo.tipo_account === 'giocatore'
+    && etaPubblica !== null
+    && etaPubblica >= 14
+    && etaPubblica <= 17;
+
   return (
     <main className="page profile-screen">
       <AppHeader session={session} theme="profilo" />
@@ -223,7 +229,7 @@ export default function ProfiloPubblico() {
               {rosaGiocatori.length > 0 && <p><strong>Giocatori:</strong> {rosaGiocatori.map((profile) => `${profile.nome} ${profile.cognome || ''}`).join(', ')}</p>}
             </div>
           )}
-          {(dettaglio?.regione || dettaglio?.provincia) && (
+          {!profiloMinorenne && (dettaglio?.regione || dettaglio?.provincia) && (
             <p><strong>Zona:</strong> {[dettaglio.regione, dettaglio.provincia].filter(Boolean).join(' · ')}</p>
           )}
           {Array.isArray(dettaglio?.carriera) && dettaglio.carriera.length > 0 && (
